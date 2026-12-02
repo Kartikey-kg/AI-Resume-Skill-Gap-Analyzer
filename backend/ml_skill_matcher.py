@@ -1,80 +1,56 @@
-import pandas as pd
-import spacy
-import nltk
-from nltk.corpus import stopwords
+"""Boundary-aware skill detection and TF-IDF evidence scoring."""
+import csv
+import re
+import unicodedata
+from pathlib import Path
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-# Download stopwords (only runs once)
-nltk.download("stopwords")
+ALIASES = {'nodejs': ('node.js', 'node js'), 'react': ('react.js', 'reactjs'),
+           'nlp': ('natural language processing',), 'cyber security': ('cybersecurity',),
+           'ci/cd': ('continuous integration and continuous delivery', 'ci cd'),
+           'aws': ('amazon web services',), 'javascript': ('java script',),
+           'data structures': ('data structure',)}
+ROLES = {
+    'web': ['html','css','javascript','react','responsive design'],
+    'frontend': ['html','css','javascript','react'],
+    'backend': ['python','java','sql','flask','django'],
+    'fullstack': ['html','css','javascript','react','python','sql'],
+    'data': ['python','sql','data analysis','machine learning'],
+    'analyst': ['sql','data analysis','python'],
+    'ml': ['python','machine learning','deep learning'],
+    'ai': ['python','machine learning','deep learning','nlp'],
+    'software': ['java','python','c++','data structures'],
+    'cloud': ['aws','docker','kubernetes'],
+    'devops': ['aws','docker','kubernetes','ci/cd'],
+    'cyber': ['cyber security','networking','linux'],
+}
 
-# Load stopwords
-stop_words = set(stopwords.words("english"))
+def normalize(text):
+    """Normalize case and whitespace without discarding technical punctuation."""
+    return ' '.join(unicodedata.normalize('NFKC', text).casefold().split())
 
-# Load spaCy model
-nlp = spacy.load("en_core_web_sm")
-
-# Load skills dataset (optional but fine to keep)
-skills_df = pd.read_csv("skills_dataset.csv")
-SKILLS = skills_df["skill"].str.lower().tolist()
-
-
-def clean_text(text):
-    """
-    Clean resume text:
-    - lowercase
-    - remove stopwords
-    - keep only alphabetic words
-    """
-    doc = nlp(text.lower())
-    tokens = [
-        token.text
-        for token in doc
-        if token.text not in stop_words and token.is_alpha
-    ]
-    return " ".join(tokens)
-
+with Path(__file__).with_name('skills_dataset.csv').open(encoding='utf-8') as source:
+    SKILLS = tuple(dict.fromkeys(normalize(row['skill']) for row in csv.DictReader(source)))
 
 def match_skills(resume_text, selected_skills):
-    """
-    Match selected skills against resume text using:
-    1. Direct keyword check (for HTML, CSS, etc.)
-    2. TF-IDF + cosine similarity (ML-based)
-    """
-
-    # Clean resume text
-    resume_clean = clean_text(resume_text)
-
-    # Normalize selected skills
-    skills_clean = [s.strip().lower() for s in selected_skills]
-
-    # TF-IDF vectorization
-    vectorizer = TfidfVectorizer()
-    vectors = vectorizer.fit_transform([resume_clean] + skills_clean)
-
-    # Similarity scores
-    similarities = cosine_similarity(vectors[0:1], vectors[1:])[0]
-
-    matched = []
-    missing = []
-
-    # Hybrid matching logic
-    for i, skill in enumerate(skills_clean):
-        if skill in resume_clean:
-            matched.append(selected_skills[i])
-        elif similarities[i] > 0.15:
-            matched.append(selected_skills[i])
-        else:
-            missing.append(selected_skills[i])
-
-    # Calculate score
-    score_percent = (
-        (len(matched) / len(selected_skills)) * 100
-        if selected_skills else 0
-    )
-
-    return {
-        "matched_skills": matched,
-        "missing_skills": missing,
-        "score": round(score_percent, 2)
-    }
+    """Require complete keyword/alias evidence; similarity alone is not proof of a skill."""
+    text = normalize(resume_text)
+    skills = list(dict.fromkeys(normalize(s) for s in selected_skills if normalize(s)))
+    if not skills or not text:
+        raise ValueError('Resume text and at least one skill are required.')
+    matched, missing, evidence = [], [], {}
+    # TF-IDF measures lexical overlap for each skill, not semantic proficiency.
+    vectorizer = TfidfVectorizer(token_pattern=r'(?u)\b\w[\w+#./-]*', lowercase=False)
+    try:
+        vectors = vectorizer.fit_transform([text] + skills)
+        similarities = cosine_similarity(vectors[:1], vectors[1:])[0]
+    except ValueError:
+        similarities = [0.0] * len(skills)
+    for skill, similarity in zip(skills, similarities):
+        variants = (skill,) + ALIASES.get(skill, ())
+        found = next((v for v in variants if re.search(r'(?<![\w+#])' + re.escape(v) + r'(?![\w+#])', text)), None)
+        (matched if found else missing).append(skill)
+        evidence[skill] = {'keyword': found, 'similarity': round(float(similarity), 4)}
+    return {'matched_skills': matched, 'missing_skills': missing,
+            'score': round(100 * len(matched) / len(skills), 2), 'evidence': evidence}

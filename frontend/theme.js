@@ -1,12 +1,14 @@
-(function () {
-    if (localStorage.getItem("theme") === "dark")
-        document.body.classList.add("dark");
-})();
-
-function toggleTheme() {
-    document.body.classList.toggle("dark");
-    localStorage.setItem(
-        "theme",
-        document.body.classList.contains("dark") ? "dark" : "light"
-    );
+'use strict';
+// Only the harmless theme preference is kept in browser storage.
+const themeButton = document.getElementById('theme');
+function setTheme(dark) {
+    document.body.classList.toggle('dark', dark);
+    themeButton.setAttribute('aria-pressed', String(dark));
+    themeButton.textContent = dark ? '☀️' : '🌙';
 }
+setTheme(localStorage.getItem('theme') === 'dark');
+themeButton.addEventListener('click', () => {
+    const dark = !document.body.classList.contains('dark');
+    setTheme(dark);
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+});

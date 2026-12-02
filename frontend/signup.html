@@ -1,46 +1,5 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Signup</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-<header class="navbar">
-    <div class="logo">AI Resume Skill Gap Analyzer</div>
-    <div class="nav-actions">
-        <button onclick="toggleTheme()">🌙</button>
-        <a href="login.html">Login</a>
-    </div>
-</header>
-
-<main class="auth-wrapper">
-    <div class="auth-box">
-        <h2>Create Account</h2>
-        <input type="text" id="username" placeholder="Username">
-        <input type="email" id="email" placeholder="Email">
-        <input type="password" id="password" placeholder="Password">
-        <button class="primary-btn" onclick="signup()">Signup</button>
-        <p id="msg"></p>
-    </div>
-</main>
-
-<script>
-function signup() {
-    fetch("http://127.0.0.1:5000/signup", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-            username: username.value,
-            email: email.value,
-            password: password.value
-        })
-    })
-    .then(res => res.json())
-    .then(data => msg.innerText = data.message || data.error);
-}
-</script>
-
-<script src="theme.js"></script>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create account | Resume Analyzer</title><link rel="stylesheet" href="style.css"><script defer src="theme.js"></script><script defer src="script.js"></script></head>
+<body data-page="signup"><header class="navbar"><div class="logo">AI Resume Skill Gap Analyzer</div><div class="nav-actions"><button id="theme" aria-label="Toggle theme">🌙</button><a href="login.html">Login</a></div></header>
+<main class="auth-wrapper"><form id="authForm" class="auth-box"><h2>Create account</h2><label for="username">Username</label><input id="username" required maxlength="40" autocomplete="username"><label for="email">Email</label><input id="email" type="email" required maxlength="254" autocomplete="email"><label for="password">Password</label><input id="password" type="password" required maxlength="128" autocomplete="new-password" minlength="8"><button class="primary-btn" type="submit">Create account</button><p id="msg" role="status" aria-live="polite"></p></form></main>
+</body></html>
